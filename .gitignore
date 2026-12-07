@@ -1,4 +1,4 @@
-# Python-generated files
+# Python 生成的文件
 __pycache__/
 *.py[oc]
 build/
@@ -6,18 +6,18 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
+# 虚拟环境
 .venv
 worktrees/
 results/
 queue/
 
-# Agent prompt files (generated per-session by launchers)
+# 智能体提示文件（由启动器按会话生成）
 CLAUDE.md
 AGENTS.md
 
-# Experimental code/artifacts
+# 实验代码与产物
 dev/
 
-# Results file
+# 结果文件
 results.tsv

@@ -1,7 +1,7 @@
 [project]
-name = "autoresearch"
+name = "autoresearch-zh"
 version = "0.1.0"
-description = "Autonomous pretraining research swarm"
+description = "自主预训练研究蜂群"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
