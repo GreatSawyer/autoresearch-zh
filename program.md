@@ -1,46 +1,46 @@
-# autoresearch
+# autoresearch-zh
 
-This is an experiment to have the LLM do its own research.
+这是一个让大语言模型（LLM）自己做研究的实验。
 
-## Setup
+## 准备
 
-To set up a new experiment, work with the user to:
+要开始一轮新实验，请与用户一起完成：
 
-1. **Agree on a run tag**: propose a tag based on today's date (e.g. `mar5`). The branch `autoresearch/<tag>` must not already exist — this is a fresh run.
-2. **Create the branch**: `git checkout -b autoresearch/<tag>` from current master.
-3. **Read the in-scope files**: The repo is small. Read these files for full context:
-   - `README.md` — repository context.
-   - `prepare.py` — fixed constants, data prep, tokenizer, dataloader, evaluation. Do not modify.
-   - `train.py` — the file you modify. Model architecture, optimizer, training loop.
-4. **Verify data exists**: Check that `~/.cache/autoresearch/` contains data shards and a tokenizer. If not, tell the human to run `uv run prepare.py`.
-5. **Initialize results.tsv**: Create `results.tsv` with just the header row. The baseline will be recorded after the first run.
-6. **Confirm and go**: Confirm setup looks good.
+1. **商定运行标签（run tag）**：根据今天的日期提议一个标签（例如 `mar5`）。分支 `autoresearch/<tag>` 必须尚不存在——这是一次全新的运行。
+2. **创建分支**：从当前 master 执行 `git checkout -b autoresearch/<tag>`。
+3. **阅读范围内的文件**：仓库很小。阅读这些文件以掌握完整上下文：
+   - `README.md` — 仓库背景。
+   - `prepare.py` — 固定常量、数据准备、分词器（tokenizer）、数据加载器、评估。不要修改。
+   - `train.py` — 你要修改的文件。模型架构、优化器、训练循环。
+4. **确认数据存在**：检查 `~/.cache/autoresearch/` 中是否已有数据分片和分词器。如果没有，告诉用户运行 `uv run prepare.py`。
+5. **初始化 results.tsv**：创建 `results.tsv`，只写入表头行。基线会在第一次运行之后记录。
+6. **确认并开始**：确认准备看起来没问题。
 
-Once you get confirmation, kick off the experimentation.
+得到确认后，就开始实验。
 
-## Experimentation
+## 实验
 
-Each experiment runs on a single GPU. The training script runs for a **fixed time budget of 5 minutes** (wall clock training time, excluding startup/compilation). You launch it simply as: `uv run train.py`.
+每次实验在单块 GPU 上运行。训练脚本会跑**固定 5 分钟的时间预算**（墙钟训练时间，不含启动与编译）。启动方式很简单：`uv run train.py`。
 
-**What you CAN do:**
-- Modify `train.py` — this is the only file you edit. Everything is fair game: model architecture, optimizer, hyperparameters, training loop, batch size, model size, etc.
+**你可以做的：**
+- 修改 `train.py` — 这是你唯一可以编辑的文件。一切都可以改：模型架构、优化器、超参数、训练循环、批大小、模型大小等。
 
-**What you CANNOT do:**
-- Modify `prepare.py`. It is read-only. It contains the fixed evaluation, data loading, tokenizer, and training constants (time budget, sequence length, etc).
-- Install new packages or add dependencies. You can only use what's already in `pyproject.toml`.
-- Modify the evaluation harness. The `evaluate_bpb` function in `prepare.py` is the ground truth metric.
+**你不能做的：**
+- 修改 `prepare.py`。它是只读的。里面有固定的评估、数据加载、分词器，以及训练常量（时间预算、序列长度等）。
+- 安装新包或添加依赖。你只能使用 `pyproject.toml` 里已有的内容。
+- 修改评测框架（evaluation harness）。`prepare.py` 中的 `evaluate_bpb` 函数是地面真值（ground truth）指标。
 
-**The goal is simple: get the lowest val_bpb.** Since the time budget is fixed, you don't need to worry about training time — it's always 5 minutes. Everything is fair game: change the architecture, the optimizer, the hyperparameters, the batch size, the model size. The only constraint is that the code runs without crashing and finishes within the time budget.
+**目标很简单：拿到最低的 val_bpb。** 因为时间预算是固定的，你不用操心训练时长——始终是 5 分钟。一切都可以改：架构、优化器、超参数、批大小、模型大小。唯一的约束是代码能跑完、不崩溃，并且在时间预算内结束。
 
-**VRAM** is a soft constraint. Some increase is acceptable for meaningful val_bpb gains, but it should not blow up dramatically.
+**显存（VRAM）** 是软约束。为了换取有意义的 val_bpb 提升，显存略增可以接受，但不应该急剧膨胀。
 
-**Simplicity criterion**: All else being equal, simpler is better. A small improvement that adds ugly complexity is not worth it. Conversely, removing something and getting equal or better results is a great outcome — that's a simplification win. When evaluating whether to keep a change, weigh the complexity cost against the improvement magnitude. A 0.001 val_bpb improvement that adds 20 lines of hacky code? Probably not worth it. A 0.001 val_bpb improvement from deleting code? Definitely keep. An improvement of ~0 but much simpler code? Keep.
+**简洁性标准**：其他条件相同时，更简单更好。一个带来难看复杂度的小幅改进不值得保留。反过来，删掉一些东西还能拿到持平或更好的结果，是很好的结果——那是一次简化上的胜利。决定是否保留一项改动时，要把复杂度代价和提升幅度放在一起权衡。val_bpb 改进 0.001、却多了 20 行凑合的代码？大概不值得。删代码带来的 0.001 改进？一定保留。改进约等于 0、但代码简单得多？保留。
 
-**The first run**: Your very first run should always be to establish the baseline, so you will run the training script as is.
+**第一次运行**：你的第一次运行永远应该用来建立基线，因此按原样运行训练脚本。
 
-## Output format
+## 输出格式
 
-Once the script finishes it prints a summary like this:
+脚本结束后会打印类似这样的摘要：
 
 ```
 ---
@@ -55,29 +55,29 @@ num_params_M:     50.3
 depth:            8
 ```
 
-Note that the script is configured to always stop after 5 minutes, so depending on the computing platform of this computer the numbers might look different. You can extract the key metric from the log file:
+注意：脚本被配置为始终在 5 分钟后停止，因此根据这台计算机的计算平台，这些数字可能看起来不同。你可以从日志文件中提取关键指标：
 
 ```
 grep "^val_bpb:" run.log
 ```
 
-## Logging results
+## 记录结果
 
-When an experiment is done, log it to `results.tsv` (tab-separated, NOT comma-separated — commas break in descriptions).
+实验完成后，记入 `results.tsv`（制表符分隔，不是逗号分隔——描述里的逗号会把格式弄坏）。
 
-The TSV has a header row and 5 columns:
+TSV 有一行表头和 5 列：
 
 ```
 commit	val_bpb	memory_gb	status	description
 ```
 
-1. git commit hash (short, 7 chars)
-2. val_bpb achieved (e.g. 1.234567) — use 0.000000 for crashes
-3. peak memory in GB, round to .1f (e.g. 12.3 — divide peak_vram_mb by 1024) — use 0.0 for crashes
-4. status: `keep`, `discard`, or `crash`
-5. short text description of what this experiment tried
+1. git 提交哈希（短哈希，7 个字符）
+2. 得到的 val_bpb（例如 1.234567）——崩溃时用 0.000000
+3. 峰值显存，单位 GB，四舍五入到一位小数（例如 12.3——把 peak_vram_mb 除以 1024）——崩溃时用 0.0
+4. 状态：`keep`、`discard` 或 `crash`
+5. 简短文字，描述这次实验尝试了什么
 
-Example:
+示例：
 
 ```
 commit	val_bpb	memory_gb	status	description
@@ -87,28 +87,28 @@ c3d4e5f	1.005000	44.0	discard	switch to GeLU activation
 d4e5f6g	0.000000	0.0	crash	double model width (OOM)
 ```
 
-## The experiment loop
+## 实验循环
 
-The experiment runs on a dedicated branch (e.g. `autoresearch/mar5` or `autoresearch/mar5-gpu0`).
+实验在专用分支上运行（例如 `autoresearch/mar5` 或 `autoresearch/mar5-gpu0`）。
 
-LOOP FOREVER:
+无限循环：
 
-1. Look at the git state: the current branch/commit we're on
-2. Tune `train.py` with an experimental idea by directly hacking the code.
+1. 查看 git 状态：当前所在的分支/提交
+2. 直接改代码，用一个实验想法调整 `train.py`。
 3. git commit
-4. Run the experiment: `uv run train.py > run.log 2>&1` (redirect everything — do NOT use tee or let output flood your context)
-5. Read out the results: `grep "^val_bpb:\|^peak_vram_mb:" run.log`
-6. If the grep output is empty, the run crashed. Run `tail -n 50 run.log` to read the Python stack trace and attempt a fix. If you can't get things to work after more than a few attempts, give up.
-7. Record the results in the tsv (NOTE: do not commit the results.tsv file, leave it untracked by git)
-8. If val_bpb improved (lower), you "advance" the branch, keeping the git commit
-9. If val_bpb is equal or worse, you git reset back to where you started
+4. 运行实验：`uv run train.py > run.log 2>&1`（把所有输出重定向走——不要用 tee，也不要让输出灌进你的上下文）
+5. 读出结果：`grep "^val_bpb:\|^peak_vram_mb:" run.log`
+6. 如果 grep 输出为空，说明运行崩溃了。运行 `tail -n 50 run.log` 查看 Python 堆栈，并尝试修复。如果试了几次以上仍无法跑通，就放弃。
+7. 把结果记入 tsv（注意：不要提交 results.tsv，让它保持不被 git 跟踪）
+8. 如果 val_bpb 变好了（更低），你就「推进」这个分支，保留这次 git 提交
+9. 如果 val_bpb 持平或变差，就 git reset 回到开始的位置
 
-The idea is that you are a completely autonomous researcher trying things out. If they work, keep. If they don't, discard. And you're advancing the branch so that you can iterate. If you feel like you're getting stuck in some way, you can rewind but you should probably do this very very sparingly (if ever).
+思路是：你是一个完全自主的研究者，不断尝试。有效就保留，无效就丢弃。你在推进分支，从而可以继续迭代。如果你觉得自己在某处卡住了，可以回退，但这应该非常、非常克制（哪怕用，也极少用）。
 
-**Timeout**: Each experiment should take ~5 minutes total (+ a few seconds for startup and eval overhead). If a run exceeds 10 minutes, kill it and treat it as a failure (discard and revert).
+**超时**：每次实验总共应约 5 分钟（外加几秒启动和评估开销）。如果某次运行超过 10 分钟，杀掉它，并视为失败（丢弃并回退）。
 
-**Crashes**: If a run crashes (OOM, or a bug, or etc.), use your judgment: If it's something dumb and easy to fix (e.g. a typo, a missing import), fix it and re-run. If the idea itself is fundamentally broken, just skip it, log "crash" as the status in the tsv, and move on.
+**崩溃**：如果某次运行崩溃（显存不足 OOM、bug 等），自行判断：如果是很蠢且容易修的问题（例如拼写错误、漏了 import），修好再跑。如果想法本身从根本上就坏了，直接跳过，在 tsv 里把状态记为 `crash`，然后继续。
 
-**NEVER STOP**: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working *indefinitely* until you are manually stopped. You are autonomous. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes. The loop runs until the human interrupts you, period.
+**永不停止**：实验循环一开始（初始准备完成之后），不要停下来问用户是否应该继续。不要问「我要继续吗？」或「这里是不是一个合适的停止点？」。用户可能在睡觉，或已经离开电脑，并期望你*无限期*地继续工作，直到被手动停下。你是自主的。如果想法用尽了，就更努力地想——阅读代码里引用的论文，重新阅读范围内的文件寻找新角度，试试把之前差一点成功的改动组合起来，试试更激进的架构改动。循环一直跑到用户打断你为止，没有例外。
 
-As an example use case, a user might leave you running while they sleep. If each experiment takes you ~5 minutes then you can run approx 12/hour, for a total of about 100 over the duration of the average human sleep. The user then wakes up to experimental results, all completed by you while they slept!
+举个使用场景：用户可能在睡觉时让你继续跑。如果每次实验大约花 5 分钟，你每小时大约能跑 12 次，在普通人的睡眠时长里总共大约 100 次。用户醒来时，就会看到全部由你在他们睡觉期间完成的实验结果！

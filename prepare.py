@@ -1,12 +1,12 @@
 """
-One-time data preparation for autoresearch experiments.
-Downloads data shards and trains a BPE tokenizer.
+autoresearch 实验的一次性数据准备。
+下载数据分片，并训练一个 BPE 分词器（tokenizer）。
 
-Usage:
-    python prepare.py                  # full prep (download + tokenizer)
-    python prepare.py --num-shards 8   # download only 8 shards (for testing)
+用法：
+    python prepare.py                  # 完整准备（下载 + 分词器）
+    python prepare.py --num-shards 8   # 只下载 8 个分片（用于测试）
 
-Data and tokenizer are stored in ~/.cache/autoresearch/.
+数据和分词器存放在 ~/.cache/autoresearch/。
 """
 
 import os
@@ -24,38 +24,38 @@ import tiktoken
 import torch
 
 # ---------------------------------------------------------------------------
-# Constants (fixed, do not modify)
+# 常量（固定，不要修改）
 # ---------------------------------------------------------------------------
 
-MAX_SEQ_LEN = 2048       # context length
-TIME_BUDGET = 300        # training time budget in seconds (5 minutes)
-EVAL_TOKENS = 40 * 524288  # number of tokens for val eval
+MAX_SEQ_LEN = 2048       # 上下文长度
+TIME_BUDGET = 300        # 训练时间预算，单位秒（5 分钟）
+EVAL_TOKENS = 40 * 524288  # 验证评估使用的 token 数
 
 # ---------------------------------------------------------------------------
-# Configuration
+# 配置
 # ---------------------------------------------------------------------------
 
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "autoresearch")
 DATA_DIR = os.path.join(CACHE_DIR, "data")
 TOKENIZER_DIR = os.path.join(CACHE_DIR, "tokenizer")
 BASE_URL = "https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle/resolve/main"
-MAX_SHARD = 6542 # the last datashard is shard_06542.parquet
-VAL_SHARD = MAX_SHARD  # pinned validation shard (shard_06542)
+MAX_SHARD = 6542 # 最后一个数据分片是 shard_06542.parquet
+VAL_SHARD = MAX_SHARD  # 固定的验证分片（shard_06542）
 VAL_FILENAME = f"shard_{VAL_SHARD:05d}.parquet"
 VOCAB_SIZE = 8192
 
-# BPE split pattern (GPT-4 style, with \p{N}{1,2} instead of {1,3})
+# BPE 切分模式（GPT-4 风格，用 \p{N}{1,2} 而不是 {1,3}）
 SPLIT_PATTERN = r"""'(?i:[sdmt]|ll|ve|re)|[^\r\n\p{L}\p{N}]?+\p{L}+|\p{N}{1,2}| ?[^\s\p{L}\p{N}]++[\r\n]*|\s*[\r\n]|\s+(?!\S)|\s+"""
 
 SPECIAL_TOKENS = [f"<|reserved_{i}|>" for i in range(4)]
 BOS_TOKEN = "<|reserved_0|>"
 
 # ---------------------------------------------------------------------------
-# Data download
+# 数据下载
 # ---------------------------------------------------------------------------
 
 def download_single_shard(index):
-    """Download one parquet shard with retries. Returns True on success."""
+    """下载一个 parquet 分片，失败会重试。成功返回 True。"""
     filename = f"shard_{index:05d}.parquet"
     filepath = os.path.join(DATA_DIR, filename)
     if os.path.exists(filepath):
@@ -89,14 +89,14 @@ def download_single_shard(index):
 
 
 def download_data(num_shards, download_workers=8):
-    """Download training shards + pinned validation shard."""
+    """下载训练分片，以及固定的验证分片。"""
     os.makedirs(DATA_DIR, exist_ok=True)
     num_train = min(num_shards, MAX_SHARD)
     ids = list(range(num_train))
     if VAL_SHARD not in ids:
         ids.append(VAL_SHARD)
 
-    # Count what's already downloaded
+    # 统计已经下载好的分片
     existing = sum(1 for i in ids if os.path.exists(os.path.join(DATA_DIR, f"shard_{i:05d}.parquet")))
     if existing == len(ids):
         print(f"Data: all {len(ids)} shards already downloaded at {DATA_DIR}")
@@ -113,17 +113,17 @@ def download_data(num_shards, download_workers=8):
     print(f"Data: {ok}/{len(ids)} shards ready at {DATA_DIR}")
 
 # ---------------------------------------------------------------------------
-# Tokenizer training
+# 分词器训练
 # ---------------------------------------------------------------------------
 
 def list_parquet_files():
-    """Return sorted list of parquet file paths in the data directory."""
+    """返回数据目录中按文件名排序的 parquet 路径列表。"""
     files = sorted(f for f in os.listdir(DATA_DIR) if f.endswith(".parquet") and not f.endswith(".tmp"))
     return [os.path.join(DATA_DIR, f) for f in files]
 
 
 def text_iterator(max_chars=1_000_000_000, doc_cap=10_000):
-    """Yield documents from training split (all shards except pinned val shard)."""
+    """从训练划分产出文档（除固定验证分片外的全部分片）。"""
     parquet_paths = [p for p in list_parquet_files() if not p.endswith(VAL_FILENAME)]
     nchars = 0
     for filepath in parquet_paths:
@@ -139,7 +139,7 @@ def text_iterator(max_chars=1_000_000_000, doc_cap=10_000):
 
 
 def train_tokenizer():
-    """Train BPE tokenizer using rustbpe, save as tiktoken pickle."""
+    """用 rustbpe 训练 BPE 分词器，并保存为 tiktoken 的 pickle。"""
     tokenizer_pkl = os.path.join(TOKENIZER_DIR, "tokenizer.pkl")
     token_bytes_path = os.path.join(TOKENIZER_DIR, "token_bytes.pt")
 
@@ -154,7 +154,7 @@ def train_tokenizer():
         print("Tokenizer: need at least 2 data shards (1 train + 1 val). Download more data first.")
         sys.exit(1)
 
-    # --- Train with rustbpe ---
+    # --- 用 rustbpe 训练 ---
     print("Tokenizer: training BPE tokenizer...")
     t0 = time.time()
 
@@ -162,7 +162,7 @@ def train_tokenizer():
     vocab_size_no_special = VOCAB_SIZE - len(SPECIAL_TOKENS)
     tokenizer.train_from_iterator(text_iterator(), vocab_size_no_special, pattern=SPLIT_PATTERN)
 
-    # Build tiktoken encoding from trained merges
+    # 根据训好的合并规则构建 tiktoken 编码
     pattern = tokenizer.get_pattern()
     mergeable_ranks = {bytes(k): v for k, v in tokenizer.get_mergeable_ranks()}
     tokens_offset = len(mergeable_ranks)
@@ -174,14 +174,14 @@ def train_tokenizer():
         special_tokens=special_tokens,
     )
 
-    # Save tokenizer
+    # 保存分词器
     with open(tokenizer_pkl, "wb") as f:
         pickle.dump(enc, f)
 
     t1 = time.time()
     print(f"Tokenizer: trained in {t1 - t0:.1f}s, saved to {tokenizer_pkl}")
 
-    # --- Build token_bytes lookup for BPB evaluation ---
+    # --- 为 BPB 评估构建 token_bytes 查找表 ---
     print("Tokenizer: building token_bytes lookup...")
     special_set = set(SPECIAL_TOKENS)
     token_bytes_list = []
@@ -195,7 +195,7 @@ def train_tokenizer():
     torch.save(token_bytes_tensor, token_bytes_path)
     print(f"Tokenizer: saved token_bytes to {token_bytes_path}")
 
-    # Sanity check
+    # 健全性检查
     test = "Hello world! Numbers: 123. Unicode: 你好"
     encoded = enc.encode_ordinary(test)
     decoded = enc.decode(encoded)
@@ -203,11 +203,11 @@ def train_tokenizer():
     print(f"Tokenizer: sanity check passed (vocab_size={enc.n_vocab})")
 
 # ---------------------------------------------------------------------------
-# Runtime utilities (imported by train.py)
+# 运行时工具（由 train.py 导入）
 # ---------------------------------------------------------------------------
 
 class Tokenizer:
-    """Minimal tokenizer wrapper. Training is handled above."""
+    """精简的分词器包装。训练逻辑在上面。"""
 
     def __init__(self, enc):
         self.enc = enc
@@ -252,7 +252,7 @@ def get_token_bytes(device="cpu"):
 
 
 def _document_batches(split, tokenizer_batch_size=128):
-    """Infinite iterator over document batches from parquet files."""
+    """从 parquet 文件无限迭代文档批次。"""
     parquet_paths = list_parquet_files()
     assert len(parquet_paths) > 0, "No parquet files found. Run prepare.py first."
     val_path = os.path.join(DATA_DIR, VAL_FILENAME)
@@ -275,10 +275,10 @@ def _document_batches(split, tokenizer_batch_size=128):
 
 def make_dataloader(tokenizer, B, T, split, buffer_size=1000):
     """
-    BOS-aligned dataloader with best-fit packing.
-    Every row starts with BOS. Documents packed using best-fit to minimize cropping.
-    When no document fits remaining space, crops shortest doc to fill exactly.
-    100% utilization (no padding).
+    按 BOS 对齐、使用最佳适配装箱的数据加载器。
+    每一行都以 BOS 开头。文档用最佳适配装箱，尽量减少裁剪。
+    当没有文档能放进剩余空间时，裁剪最短的文档，刚好填满。
+    利用率 100%（没有填充）。
     """
     assert split in ["train", "val"]
     row_capacity = T + 1
@@ -293,7 +293,7 @@ def make_dataloader(tokenizer, B, T, split, buffer_size=1000):
         token_lists = tokenizer.encode(doc_batch, prepend=bos_token)
         doc_buffer.extend(token_lists)
 
-    # Pre-allocate buffers: [inputs (B*T) | targets (B*T)]
+    # 预分配缓冲区：[inputs (B*T) | targets (B*T)]
     row_buffer = torch.empty((B, row_capacity), dtype=torch.long)
     cpu_buffer = torch.empty(2 * B * T, dtype=torch.long, pin_memory=True)
     gpu_buffer = torch.empty(2 * B * T, dtype=torch.long, device="cuda")
@@ -311,7 +311,7 @@ def make_dataloader(tokenizer, B, T, split, buffer_size=1000):
 
                 remaining = row_capacity - pos
 
-                # Find largest doc that fits entirely
+                # 找出能完整放进去的最长文档
                 best_idx = -1
                 best_len = 0
                 for i, doc in enumerate(doc_buffer):
@@ -325,7 +325,7 @@ def make_dataloader(tokenizer, B, T, split, buffer_size=1000):
                     row_buffer[row_idx, pos:pos + len(doc)] = torch.tensor(doc, dtype=torch.long)
                     pos += len(doc)
                 else:
-                    # No doc fits — crop shortest to fill remaining
+                    # 没有文档能放进去——裁剪最短的文档来填满剩余空间
                     shortest_idx = min(range(len(doc_buffer)), key=lambda i: len(doc_buffer[i]))
                     doc = doc_buffer.pop(shortest_idx)
                     row_buffer[row_idx, pos:pos + remaining] = torch.tensor(doc[:remaining], dtype=torch.long)
@@ -337,17 +337,17 @@ def make_dataloader(tokenizer, B, T, split, buffer_size=1000):
         yield inputs, targets, epoch
 
 # ---------------------------------------------------------------------------
-# Evaluation (DO NOT CHANGE — this is the fixed metric)
+# 评估（不要改——这是固定指标）
 # ---------------------------------------------------------------------------
 
 @torch.no_grad()
 def evaluate_bpb(model, tokenizer, batch_size):
     """
-    Bits per byte (BPB): vocab size-independent evaluation metric.
-    Sums per-token cross-entropy (in nats), sums target byte lengths,
-    then converts nats/byte to bits/byte. Special tokens (byte length 0)
-    are excluded from both sums.
-    Uses fixed MAX_SEQ_LEN so results are comparable across configs.
+    每字节比特数（BPB，bits per byte）：与词表大小无关的评估指标。
+    先把逐 token 的交叉熵（单位为 nat）加总，再把目标字节长度加总，
+    然后把 nat/byte 换成 bits/byte。特殊 token（字节长度为 0）
+    两边的求和都不计入。
+    使用固定的 MAX_SEQ_LEN，因此不同配置之间的结果可以比较。
     """
     token_bytes = get_token_bytes(device="cuda")
     val_loader = make_dataloader(tokenizer, batch_size, MAX_SEQ_LEN, "val")
@@ -365,13 +365,13 @@ def evaluate_bpb(model, tokenizer, batch_size):
     return total_nats / (math.log(2) * total_bytes)
 
 # ---------------------------------------------------------------------------
-# Main
+# 主入口
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Prepare data and tokenizer for autoresearch")
-    parser.add_argument("--num-shards", type=int, default=10, help="Number of training shards to download (-1 = all). Val shard is always pinned.")
-    parser.add_argument("--download-workers", type=int, default=8, help="Number of parallel download workers")
+    parser = argparse.ArgumentParser(description="为 autoresearch-zh 准备数据和分词器")
+    parser.add_argument("--num-shards", type=int, default=10, help="要下载的训练分片数量（-1 表示全部）。验证分片始终固定。")
+    parser.add_argument("--download-workers", type=int, default=8, help="并行下载的工作进程数")
     args = parser.parse_args()
 
     num_shards = MAX_SHARD if args.num_shards == -1 else args.num_shards
@@ -379,11 +379,11 @@ if __name__ == "__main__":
     print(f"Cache directory: {CACHE_DIR}")
     print()
 
-    # Step 1: Download data
+    # 第 1 步：下载数据
     download_data(num_shards, download_workers=args.download_workers)
     print()
 
-    # Step 2: Train tokenizer
+    # 第 2 步：训练分词器
     train_tokenizer()
     print()
     print("Done! Ready to train.")
